@@ -1,0 +1,9 @@
+TENSOR PARALLELISM
+
+This has lead to a new method called Tensor Parallelizm.
+
+In tensor parallelizm, we create a copy of an entire model on the second GPU.
+
+And we split all model weights and calculations across all stages of the model.
+
+The question becomes, how to split the weights across the model.

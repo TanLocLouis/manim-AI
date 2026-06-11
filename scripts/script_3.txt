@@ -1,0 +1,67 @@
+TENSOR PARALLELISM
+
+This has lead to a new method called Tensor Parallelizm.
+
+In tensor parallelizm, we create a copy of an entire model on the second GPU.
+
+And we split all model weights and calculations across all stages of the model.
+
+The question becomes, how to split the weights across the model.
+
+Going layer by layer, we first encounter our embeddings. The way we split them is that we just
+divide them equally across all GPUs, each embedding only the tokens it has in it's range.
+
+After running it, we perform an allreduce operation to synchronize our embeddings.
+
+Next we have our RMS norm, for this one we just performe it on both GPU's, it doesn't have any weights
+                            and is a memory bound operation so there is no speedups from spliting this.
+
+Next we have our Q, K and V matrices, they are structured in a simillar way so let's just take Q as an example.
+
+They have multiple weights for each head but the way that it runs in the background, is that all 
+the head weights ar <bookmark mark='1'/>stacked on top of each other and we run this as a single matrix multiplication.
+
+The way that we split this matrix is that we cut it in the middle, and give one part to one GPU and another to the second one.
+
+This is called a rowwise split, we split all 3 matrices this way.
+
+RoPE as well as attention we also run independently across the GPUs, as the input to those will 
+                            differ after our rowwise split so we don't repeat any calculations.
+
+Next we have our out projection matrix.
+
+And after our attention computation, each GPU has a different half of the input to this matrix.
+
+We could do another allreduce but remember that this is a very slow operation, to the rescue comes an interesting observation.
+
+We can take our input matrix from the out projection.
+
+And split it across the column dimension.
+
+Right now, the shapes of those matrices are compatible with our inputs.
+
+And after we perform our matrix multiplication.
+
+We just need to sum both matrices for the final output.
+
+That's why we split every second matrix columnwise.
+
+It allows us to do a GPU to GPU sync every second matrix multiplication.
+
+And we do the same for the rest of the elements inside our transformer block.
+
+the transformer blocks are stacked on top of each other, each models contaning usually several dozen of those
+                            for each one in tensor parallel the split looks the same
+
+For the LM head we run RMS norm on both GPUs
+
+We split the linear layer weights
+
+And we perform an allreduce operation to get the final output
+
+The output probabilites are calculated only on one GPU so we skip this layer on all other tensor parallel
+                            ranks except for rank 0"
+
+
+With this setup, we can run with a reduced memory footprint and with our GPUs working together
+                            even with one request, this made the Tensor Parallel standard the most common standard across the industry

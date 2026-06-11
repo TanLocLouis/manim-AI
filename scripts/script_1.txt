@@ -1,0 +1,11 @@
+PIPELINE PARALELLISM
+
+This has created a needs for methods that split our model parameters across multiple GPUs.
+
+One such method would be Pipeline Parallelizm. In this setting, in this setting, a subset of 
+our model layers is placed on one GPU  while the rest is placed on a different one.
+
+This effectively splits our model between two GPUs but introduces a few drawbacks.
+
+The most important of which is simillar to the issue we had in data parallel.
+When we don't have enough running requests, only one of our GPU's is doing the work, while the other one is idling.
